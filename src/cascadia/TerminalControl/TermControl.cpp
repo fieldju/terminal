@@ -1124,32 +1124,34 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             const auto blurAmount = _acrylicBlur;
             const auto wantCustomBlur = useBackdrop && blurAmount != implementation::BlurredAcrylicBrush::DefaultBlurAmount;
 
+            if (wantCustomBlur)
+            {
+                auto blurred = RootGrid().Background().try_as<Control::BlurredAcrylicBrush>();
+                if (!blurred)
+                {
+                    blurred = winrt::make<implementation::BlurredAcrylicBrush>();
+                }
+                blurred.BlurAmount(blurAmount);
+                blurred.FallbackColor(bgColor);
+                blurred.TintColor(bgColor);
+                blurred.TintOpacity(_core->Opacity());
+
+                if (RootGrid().Background() != blurred)
+                {
+                    RootGrid().Background(blurred);
+                }
+                BackgroundBrush(_externalBackgroundBrush());
+                return;
+            }
+
             // See if we've already got an acrylic background brush
             // to avoid the flicker when setting up a new one
             auto acrylic = RootGrid().Background().try_as<Media::AcrylicBrush>();
 
-            // ...but only reuse it if it's the right kind of acrylic brush.
-            if (acrylic && (acrylic.try_as<Control::BlurredAcrylicBrush>() != nullptr) != wantCustomBlur)
-            {
-                acrylic = nullptr;
-            }
-
             // Instantiate a brush if there's not already one there
             if (acrylic == nullptr)
             {
-                if (wantCustomBlur)
-                {
-                    acrylic = winrt::make<implementation::BlurredAcrylicBrush>();
-                }
-                else
-                {
-                    acrylic = Media::AcrylicBrush{};
-                }
-            }
-
-            if (const auto blurred = acrylic.try_as<Control::BlurredAcrylicBrush>())
-            {
-                blurred.BlurAmount(blurAmount);
+                acrylic = Media::AcrylicBrush{};
             }
 
             const auto backdropStyle =
@@ -1180,6 +1182,30 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         }
 
         BackgroundBrush(RootGrid().Background());
+    }
+
+    // Method Description:
+    // - The brush to report as our BackgroundBrush. Everything outside the
+    //   control (tab colors, the titlebar, a theme's "terminalBackground")
+    //   understands AcrylicBrush and SolidColorBrush. Our BlurredAcrylicBrush
+    //   is neither, so report an equivalent AcrylicBrush in its place. This
+    //   also keeps the blurred brush from being shared with other elements.
+    Media::Brush TermControl::_externalBackgroundBrush()
+    {
+        const auto background = RootGrid().Background();
+        if (const auto blurred = background.try_as<Control::BlurredAcrylicBrush>())
+        {
+            if (!_blurredBrushStandIn)
+            {
+                _blurredBrushStandIn = Media::AcrylicBrush{};
+                _blurredBrushStandIn.BackgroundSource(Media::AcrylicBackgroundSource::Backdrop);
+            }
+            _blurredBrushStandIn.FallbackColor(blurred.FallbackColor());
+            _blurredBrushStandIn.TintColor(blurred.TintColor());
+            _blurredBrushStandIn.TintOpacity(blurred.TintOpacity());
+            return _blurredBrushStandIn;
+        }
+        return background;
     }
 
     // Method Description:
@@ -1221,12 +1247,17 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             acrylic.FallbackColor(bg);
             acrylic.TintColor(bg);
         }
+        else if (auto blurred = RootGrid().Background().try_as<Control::BlurredAcrylicBrush>())
+        {
+            blurred.FallbackColor(bg);
+            blurred.TintColor(bg);
+        }
         else if (auto solidColor = RootGrid().Background().try_as<Media::SolidColorBrush>())
         {
             solidColor.Color(bg);
         }
 
-        BackgroundBrush(RootGrid().Background());
+        BackgroundBrush(_externalBackgroundBrush());
 
         // Don't use the normal BackgroundBrush() Observable Property setter
         // here. (e.g. `BackgroundBrush()`). The one from the macro will
@@ -1237,7 +1268,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         // up.
         //
         // Firing it manually makes sure it does.
-        _BackgroundBrush = RootGrid().Background();
+        _BackgroundBrush = _externalBackgroundBrush();
         PropertyChanged.raise(*this, Data::PropertyChangedEventArgs{ L"BackgroundBrush" });
 
         _isBackgroundLight = _isColorLight(bg);
@@ -1276,6 +1307,17 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             }
             changed = acrylic.TintOpacity() != opacity;
             acrylic.TintOpacity(opacity);
+        }
+        else if (auto blurred = RootGrid().Background().try_as<Control::BlurredAcrylicBrush>())
+        {
+            if (!useAcrylic)
+            {
+                _InitializeBackgroundBrush();
+                return;
+            }
+            changed = blurred.TintOpacity() != opacity;
+            blurred.TintOpacity(opacity);
+            _externalBackgroundBrush();
         }
         else if (auto solidColor = RootGrid().Background().try_as<Media::SolidColorBrush>())
         {

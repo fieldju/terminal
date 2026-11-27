@@ -31,32 +31,33 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         }
     }
 
+    void BlurredAcrylicBrush::TintColor(const Color& value)
+    {
+        if (value != _tintColor)
+        {
+            _tintColor = value;
+            _updateTint();
+        }
+    }
+
+    void BlurredAcrylicBrush::TintOpacity(double value)
+    {
+        if (value != _tintOpacity)
+        {
+            _tintOpacity = value;
+            _updateTint();
+        }
+    }
+
     void BlurredAcrylicBrush::OnConnected()
     {
         _connected = true;
-
-        // Track the AcrylicBrush properties we inherited, so callers can keep
-        // using TintColor/TintOpacity/FallbackColor exactly like before.
-        const auto onTintChanged = [weak = get_weak()](auto&&, auto&&) {
-            if (auto self = weak.get())
-            {
-                self->_updateTint();
-            }
-        };
-        _tintColorToken = RegisterPropertyChangedCallback(AcrylicBrush::TintColorProperty(), onTintChanged);
-        _tintOpacityToken = RegisterPropertyChangedCallback(AcrylicBrush::TintOpacityProperty(), onTintChanged);
-        _fallbackColorToken = RegisterPropertyChangedCallback(XamlCompositionBrushBase::FallbackColorProperty(), onTintChanged);
-
         _rebuild();
     }
 
     void BlurredAcrylicBrush::OnDisconnected()
     {
         _connected = false;
-
-        UnregisterPropertyChangedCallback(AcrylicBrush::TintColorProperty(), _tintColorToken);
-        UnregisterPropertyChangedCallback(AcrylicBrush::TintOpacityProperty(), _tintOpacityToken);
-        UnregisterPropertyChangedCallback(XamlCompositionBrushBase::FallbackColorProperty(), _fallbackColorToken);
 
         _effectBrush = nullptr;
         if (const auto brush = CompositionBrush())
@@ -68,8 +69,8 @@ namespace winrt::Microsoft::Terminal::Control::implementation
 
     Color BlurredAcrylicBrush::_effectiveTint() const
     {
-        auto tint = TintColor();
-        const auto opacity = std::clamp(TintOpacity(), 0.0, 1.0);
+        auto tint = _tintColor;
+        const auto opacity = std::clamp(_tintOpacity, 0.0, 1.0);
         tint.A = gsl::narrow_cast<uint8_t>(std::lround(tint.A * opacity));
         return tint;
     }
@@ -118,7 +119,8 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         }
         else
         {
-            // We're showing the fallback color brush.
+            // We're showing the solid fallback color brush. Callers set
+            // FallbackColor together with TintColor, so refresh it here.
             _rebuild();
         }
     }

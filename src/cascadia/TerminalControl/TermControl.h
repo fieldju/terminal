@@ -323,6 +323,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
 
         bool _isBackgroundLight{ false };
         float _acrylicBlur{ 30.0f };
+        winrt::Windows::UI::Xaml::Media::AcrylicBrush _blurredBrushStandIn{ nullptr };
         bool _detached{ false };
         til::CoordType _searchScrollOffset = 0;
 
@@ -355,6 +356,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         void _SetBackgroundImage(const IControlAppearance& newAppearance);
 
         void _InitializeBackgroundBrush();
+        winrt::Windows::UI::Xaml::Media::Brush _externalBackgroundBrush();
         safe_void_coroutine _coreBackgroundColorChanged(const IInspectable& sender, const IInspectable& args);
         void _changeBackgroundColor(til::color bg);
         static bool _isColorLight(til::color bg) noexcept;

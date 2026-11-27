@@ -3,14 +3,19 @@
 
 namespace Microsoft.Terminal.Control
 {
-    // An AcrylicBrush whose blur amount can be changed. The stock AcrylicBrush
-    // always blurs by 30. This one draws the Backdrop (in-app) source through
-    // its own blur + tint effect graph instead. It still exposes the
-    // AcrylicBrush properties (TintColor, TintOpacity, FallbackColor) so
-    // everything that inspects the terminal's background brush keeps working.
-    [default_interface] runtimeclass BlurredAcrylicBrush : Windows.UI.Xaml.Media.AcrylicBrush
+    // An acrylic-style brush whose blur amount can be changed. The stock
+    // AcrylicBrush always blurs by 30. This one draws the Backdrop (in-app)
+    // source through its own blur + tint effect graph instead.
+    //
+    // It derives from XamlCompositionBrushBase (the documented way to write a
+    // custom XAML brush) rather than from AcrylicBrush: a C++/WinRT subclass
+    // of AcrylicBrush could be released while XAML still referenced it, which
+    // crashed when a tab was closed.
+    [default_interface] runtimeclass BlurredAcrylicBrush : Windows.UI.Xaml.Media.XamlCompositionBrushBase
     {
         BlurredAcrylicBrush();
         Single BlurAmount;
+        Windows.UI.Color TintColor;
+        Double TintOpacity;
     }
 }

@@ -19,8 +19,13 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         float BlurAmount() const noexcept { return _blurAmount; }
         void BlurAmount(float value);
 
-        // IXamlCompositionBrushBaseOverrides. We deliberately don't call the
-        // base AcrylicBrush implementation: we supply the composition brush.
+        winrt::Windows::UI::Color TintColor() const noexcept { return _tintColor; }
+        void TintColor(const winrt::Windows::UI::Color& value);
+
+        double TintOpacity() const noexcept { return _tintOpacity; }
+        void TintOpacity(double value);
+
+        // IXamlCompositionBrushBaseOverrides
         void OnConnected();
         void OnDisconnected();
 
@@ -31,10 +36,9 @@ namespace winrt::Microsoft::Terminal::Control::implementation
 
         float _blurAmount{ DefaultBlurAmount };
         bool _connected{ false };
+        winrt::Windows::UI::Color _tintColor{};
+        double _tintOpacity{ 1.0 };
         winrt::Windows::UI::Composition::CompositionEffectBrush _effectBrush{ nullptr };
-        int64_t _tintColorToken{ 0 };
-        int64_t _tintOpacityToken{ 0 };
-        int64_t _fallbackColorToken{ 0 };
     };
 }
 
